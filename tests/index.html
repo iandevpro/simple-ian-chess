@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Engine Tests</title>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+    button { margin-right: 8px; padding: 6px 12px; }
+    pre { background: #f4f4f4; padding: 12px; white-space: pre-wrap; }
+    .pass { color: #176317; } .fail { color: #b00020; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Simple Ian's Chess: engine tests</h1>
+  <p>Serve the repo root over HTTP and open <code>/tests/</code>. The benchmark freezes
+     the tab while each search runs.</p>
+  <button data-run="perft">Perft</button>
+  <button data-run="extra">Extra checks (1-5)</button>
+  <button data-run="equiv">Equivalence (slow)</button>
+  <button data-run="bench">Benchmark (slow)</button>
+  <pre id="out"></pre>
+
+  <script src="../js/chess.min.js"></script>
+  <script src="../js/random64.js"></script>
+  <script src="../js/polyglot.js"></script>
+  <script src="../js/movegen.js"></script>
+  <script src="../js/search.js"></script>
+  <script src="legacy-search.js"></script>
+  <script src="suite.js"></script>
+  <script>
+    const out = document.getElementById('out');
+    function log(line) {
+      const span = document.createElement('span');
+      if (/^(PASS|ok)/.test(line)) span.className = 'pass';
+      if (/FAIL|MISMATCH/.test(line)) span.className = 'fail';
+      span.textContent = line + '\n';
+      out.appendChild(span);
+    }
+    const runners = { perft: TestSuite.runPerft, extra: TestSuite.runExtra, equiv: TestSuite.runEquivalence, bench: TestSuite.runBench };
+    document.querySelectorAll('button[data-run]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        document.querySelectorAll('button').forEach(b => b.disabled = true);
+        try {
+          const ok = await runners[btn.dataset.run](log);
+          log(ok ? 'OK' : 'FAILED');
+        } catch (err) {
+          log('FAIL exception: ' + (err && err.stack || err));
+        }
+        document.querySelectorAll('button').forEach(b => b.disabled = false);
+      });
+    });
+  </script>
+</body>
+</html>
