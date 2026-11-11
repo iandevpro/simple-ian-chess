@@ -14,6 +14,11 @@ Web Worker. Repo: `git@github.com:iandevpro/simple-ian-chess.git`.
   is committed; do not switch back to a CDN and do not upgrade chess.js casually. The
   engine relies on the 0.10.x API (`in_check()`, `in_checkmate()`, `game_over()`,
   `moves({verbose:true})`, `san` ending in `#`, `board()`), which changed in 1.x.
+- **Cache busting:** on every release bump `ENGINE_VERSION` in `js/app.js` and the
+  `?v=` tags in `index.html` (css, chess.min.js, app.js) together. The worker reuses
+  its own `?v=` for its `importScripts`. Without this, browsers keep running a stale
+  `engine.worker.js` (GitHub Pages sends `max-age=600`, and workers survive hard
+  refreshes), which showed up as "deployed version is slow / plays different moves".
 - The page must be served over HTTP (the worker needs a real origin):
   `python3 -m http.server 8000`, then open `http://localhost:8000/`. Hard-refresh
   (Ctrl/Cmd+Shift+R) after JS changes; stale cached JS has caused false bug reports.
@@ -60,6 +65,11 @@ file, i.e. `js/`. Do not prefix them with `js/`.
     full legal generation.
   - Root moves are searched with window (-inf, -bestScore); identical result to a
     full window because a move replaces the best only on strictly greater score.
+  - **Root tie-breaks must match v1.** Equal-score root moves go to the first in
+    root order, and movegen's a1-first scan differs from chess.js's a8-first scan
+    (v2 first shipped playing 1...a6 instead of v1's 1...Nc6). The worker passes
+    `rootOrder: Search.chessJsRootOrder(chess)` (one chess.js call per search) so
+    the chosen move is identical to v1; the equivalence tests check move + score.
   - No allocation in the hot path (no arrays/objects per node, insertion sort).
   - No repetition detection inside the search (none in the reference either).
 - **"Pawns Rush" option:** when the checkbox is on, `pawnRush` is sent in the `go`

@@ -60,6 +60,13 @@ const TestSuite = (() => {
     { name: 'endgame pawns', fen: '8/pp3k2/2p5/3p1p2/3P1P2/2P5/PP3K2/8 w - - 0 30', deep: true },
   ];
 
+  const moveKeyOf = (m) => {
+    if (m === null) return 'none';
+    const o = MG.moveToObj(m);
+    return o.from + o.to + (o.promotion || '');
+  };
+  const legacyKey = (m) => (m ? m.from + m.to + (m.promotion || '') : 'none');
+
   function mulberry32(seed) {
     return function () {
       seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -129,7 +136,7 @@ const TestSuite = (() => {
 
   async function runEquivalence(log) {
     let ok = true;
-    log('== Search equivalence: old (chess.js) vs new root score ==');
+    log('== Search equivalence: old (chess.js) vs new, same move and score ==');
     for (const pos of SEARCH_POSITIONS) {
       const maxDepth = pos.deep ? 4 : 3;
       for (const pawnRush of [false, true]) {
@@ -138,11 +145,12 @@ const TestSuite = (() => {
           const board = new MG.Board();
           board.loadFen(pos.fen);
           S.reset({ pawnRush });
-          const res = await S.findBestMoveAtDepth(board, d);
-          const pass = res.score === old.score;
+          const res = await S.findBestMoveAtDepth(board, d, { rootOrder: S.chessJsRootOrder(new ChessCtor(pos.fen)) });
+          const newKey = moveKeyOf(res.move), oldKey = legacyKey(old.move);
+          const pass = res.score === old.score && newKey === oldKey;
           if (!pass) {
             ok = false;
-            log(`FAIL ${pos.name} d${d} rush=${pawnRush}: new ${res.score}, old ${old.score}`);
+            log(`FAIL ${pos.name} d${d} rush=${pawnRush}: new ${newKey} ${res.score}, old ${oldKey} ${old.score}`);
           }
         }
       }
@@ -473,7 +481,7 @@ const TestSuite = (() => {
 
   /** Test 4: old vs new root score on random positions, depths 1-3. */
   async function runRandomEquivalence(log) {
-    log('== 4. Search equivalence on random positions (d1-3) ==');
+    log('== 4. Search equivalence on random positions (d1-3): same move and score ==');
     const fens = sampledGamePositions(40, 31337, 11).concat(sparsePositions(10, 4711));
     let ok = true, compared = 0;
     for (let i = 0; i < fens.length; i++) {
@@ -485,11 +493,13 @@ const TestSuite = (() => {
         const board = new MG.Board();
         board.loadFen(fen);
         S.reset({ pawnRush });
-        const res = await S.findBestMoveAtDepth(board, d);
+        const res = await S.findBestMoveAtDepth(board, d, { rootOrder: S.chessJsRootOrder(new ChessCtor(fen)) });
         compared++;
-        if (res.score !== old.score) {
+        const newKey = moveKeyOf(res.move), oldKey = legacyKey(old.move);
+        if (res.score !== old.score || newKey !== oldKey) {
           ok = false;
-          log('FAIL ' + fen + ' d' + d + ' rush=' + pawnRush + ': new ' + res.score + ', old ' + old.score);
+          log('FAIL ' + fen + ' d' + d + ' rush=' + pawnRush + ': new ' + newKey + ' ' + res.score +
+              ', old ' + oldKey + ' ' + old.score);
         }
       }
       await tick();

@@ -104,16 +104,24 @@ const Search = (() => {
   async function findBestMoveAtDepth(board, depth, opts) {
     const isAborted = opts && opts.isAborted;
     const yieldFn = opts && opts.yieldFn;
+    const rootOrder = opts && opts.rootOrder;
     const mv = board.moves;
     const start = 0;
     const end = board.generateLegal(start);
 
-    for (let i = start; i < end; i++) {
-      const m = mv[i];
-      board.make(m);
-      const mate = board.inCheck() && !board.hasLegalMove(STRIDE);
-      board.unmake(m);
-      scores[i] = mate ? CHECKMATE : captureScore(board, m);
+    if (rootOrder) {
+      // Exact root order supplied (see chessJsRootOrder): earlier = higher score.
+      const rank = new Map();
+      for (let i = 0; i < rootOrder.length; i++) rank.set(rootOrder[i], rootOrder.length - i);
+      for (let i = start; i < end; i++) scores[i] = rank.get(moveKey(mv[i])) || 0;
+    } else {
+      for (let i = start; i < end; i++) {
+        const m = mv[i];
+        board.make(m);
+        const mate = board.inCheck() && !board.hasLegalMove(STRIDE);
+        board.unmake(m);
+        scores[i] = mate ? CHECKMATE : captureScore(board, m);
+      }
     }
     sortMoves(board, start, end);
 
@@ -140,7 +148,32 @@ const Search = (() => {
     return { move: bestMove, score: bestScore };
   }
 
-  return { reset, nodes, findBestMoveAtDepth, CHECKMATE, DRAW };
+  function moveKey(m) {
+    const o = MG.moveToObj(m);
+    return o.from + o.to + (o.promotion || '');
+  }
+
+  /**
+   * Root move order of the original (v1) engine, as "e2e4"/"e7e8q" keys:
+   * chess.js generation order (a8..h1 scan), stable-sorted mate-first then
+   * MVV-LVA. Ties at the root go to the first move in this order, so passing
+   * it as opts.rootOrder makes the new search pick the same move as v1.
+   * Takes a chess.js 0.10.3 instance; called once per search, not per node.
+   */
+  function chessJsRootOrder(chess) {
+    const VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    return chess.moves({ verbose: true })
+      .map(m => {
+        let s = 0;
+        if (m.san.charAt(m.san.length - 1) === '#') s = CHECKMATE;
+        else if (m.captured) s = 10 * VALUES[m.captured] - VALUES[m.piece];
+        return { key: m.from + m.to + (m.promotion || ''), s };
+      })
+      .sort((a, b) => b.s - a.s)
+      .map(x => x.key);
+  }
+
+  return { reset, nodes, findBestMoveAtDepth, chessJsRootOrder, CHECKMATE, DRAW };
 })();
 
 if (typeof module !== 'undefined') module.exports = Search;

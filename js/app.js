@@ -63,7 +63,12 @@
   // Engine worker
   // ---------------------------------------------------------------------
 
-  const worker = new Worker('js/engine.worker.js');
+  // Bump on every release (together with the ?v= tags in index.html). Browsers
+  // cache worker scripts aggressively, and a stale engine.worker.js keeps
+  // running the old engine even after a hard refresh. The worker forwards this
+  // query string to every file it importScripts().
+  const ENGINE_VERSION = '2';
+  const worker = new Worker('js/engine.worker.js?v=' + ENGINE_VERSION);
 
   worker.onmessage = (e) => {
     const msg = e.data;

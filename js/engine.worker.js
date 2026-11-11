@@ -21,11 +21,14 @@
  *   <- {type:'bestmove', move, score, depth, nodes, elapsedMs, aborted, fromBook}
  */
 
-importScripts('chess.min.js');
-importScripts('random64.js');
-importScripts('polyglot.js');
-importScripts('movegen.js');
-importScripts('search.js');
+// Reuse this worker's own cache-busting query (e.g. "?v=2", set in app.js) so
+// the imported files are fetched fresh whenever the version is bumped.
+const VERSION_QUERY = self.location.search;
+importScripts('chess.min.js' + VERSION_QUERY);
+importScripts('random64.js' + VERSION_QUERY);
+importScripts('polyglot.js' + VERSION_QUERY);
+importScripts('movegen.js' + VERSION_QUERY);
+importScripts('search.js' + VERSION_QUERY);
 
 let book = null;
 let aborted = false;
@@ -53,8 +56,8 @@ async function findBestMove(fen, targetDepth, useBook, pawnRush) {
   const start = performance.now();
   lastYield = start;
 
+  const chess = new Chess(fen);
   if (useBook && book) {
-    const chess = new Chess(fen);
     const bookMoves = PolyglotBook.findMoves(book, chess);
     if (bookMoves.length > 0) {
       const chosen = PolyglotBook.weightedChoice(bookMoves);
@@ -75,7 +78,12 @@ async function findBestMove(fen, targetDepth, useBook, pawnRush) {
   const board = new MoveGen.Board();
   board.loadFen(fen);
   Search.reset({ pawnRush });
-  const searchOpts = { isAborted: () => aborted, yieldFn: maybeYield };
+  const searchOpts = {
+    isAborted: () => aborted,
+    yieldFn: maybeYield,
+    // Same root move order as v1, so equal-score ties pick the same move.
+    rootOrder: Search.chessJsRootOrder(chess),
+  };
 
   let lastResult = null;
   let lastDepth = 0;
