@@ -27,7 +27,7 @@ tags in `index.html` together. Otherwise browsers can keep running a cached copy
 the old engine for a while after the deploy.
 
 ## Boardkit and Chessnut Move
-
+(and Chessnut Go)
 Open the page in Chrome or Edge on localhost or HTTPS. Use the chip above
 the board to connect a Chessnut Move over Bluetooth. Connecting sends the
 current game position to the board. Keep the board clear while it moves.
