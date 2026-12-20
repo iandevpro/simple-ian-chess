@@ -4,16 +4,25 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Simple Ian's Chess</title>
-<link rel="stylesheet" href="css/styles.css?v=2" />
+<link rel="stylesheet" href="vendor/boardkit/theme.css?v=3" />
+<link rel="stylesheet" href="css/styles.css?v=3" />
+<link rel="stylesheet" href="vendor/boardkit/chip.css?v=3" />
 </head>
 <body>
   <div class="app">
     <header class="top">
       <h1>Simple Ian's Chess</h1>
-      <span class="subtitle">(v2) a small in-browser chess engine &mdash; negamax + alpha-beta, iterative deepening, optional opening book</span>
+      <span class="subtitle">(v3) a small in-browser chess engine &mdash; negamax + alpha-beta, iterative deepening, optional opening book</span>
     </header>
 
     <div class="board-column">
+      <div class="board-tools">
+        <div id="boardControls"></div>
+        <button id="boardSync" type="button" hidden>Set board</button>
+        <button id="boardStop" class="danger" type="button" hidden>STOP</button>
+      </div>
+      <div id="boardTurn" hidden>Black is on your side of the physical board.</div>
+      <div id="boardNote" role="status" hidden></div>
       <div class="captured-row" id="capturedTop"></div>
 
       <div class="board-wrap">
@@ -186,7 +195,9 @@
     <div class="promo-box" id="promoBox"></div>
   </div>
 
-  <script src="js/chess.min.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/chess.min.js?v=3"></script>
+  <script src="vendor/boardkit/boardkit.js?v=3"></script>
+  <script src="js/boardkit-game.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

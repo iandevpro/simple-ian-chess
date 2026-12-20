@@ -1,0 +1,105 @@
+/* The Connect chip and the board panel. Colours come from theme/theme.css (--cb-*). */
+.cb-chip-wrap { position: relative; display: inline-flex; align-items: center; gap: 6px; font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+.cb-chip { display: inline-flex; align-items: center; gap: 8px; font: inherit; cursor: pointer; padding: 4px 12px; border-radius: 16px; border: 1px solid var(--cb-line); background: var(--cb-panel); color: var(--cb-ink); }
+.cb-chip:hover { border-color: var(--cb-accent); }
+.cb-chip:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+.cb-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--cb-muted); flex: none; }
+.cb-chip--ok .cb-dot { background: var(--cb-ok); }
+.cb-chip--busy .cb-dot { background: var(--cb-info); }
+.cb-chip--warn .cb-dot { background: #e0a000; }
+.cb-chip--bad .cb-dot { background: var(--cb-bad); }
+.cb-chip--connect { border-color: var(--cb-accent); }
+.cb-cta { font-weight: 600; color: var(--cb-accent); }
+.cb-caret { width: 0; height: 0; margin-left: 2px; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid var(--cb-ink); flex: none; }
+.cb-chip:hover .cb-caret { border-top-color: var(--cb-accent); }
+.cb-stop { font: inherit; font-weight: 700; cursor: pointer; padding: 4px 12px; border-radius: 16px; border: 1px solid var(--cb-bad); background: var(--cb-bad); color: #fff; }
+.cb-stop[hidden], .cb-cta[hidden] { display: none; }
+.cb-panel { position: absolute; left: 0; top: calc(100% + 6px); z-index: 50; width: min(380px, 92vw); padding: 10px 12px; background: var(--cb-panel); color: var(--cb-ink); border: 1px solid var(--cb-line); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+.cb-chip-wrap--right .cb-panel { left: auto; right: 0; }
+.cb-panel[hidden], .cb-btn[hidden], .cb-battery[hidden] { display: none; }
+.cb-name { font-weight: 700; font-size: 15px; }
+.cb-status { color: var(--cb-muted); margin-bottom: 8px; }
+.cb-battery { margin-bottom: 10px; }
+.cb-battery-label { margin-bottom: 3px; }
+.cb-battery--low .cb-battery-label { color: var(--cb-bad); font-weight: 600; }
+.cb-battery-track { height: 12px; border-radius: 6px; background: var(--cb-line); overflow: hidden; }
+.cb-battery-fill { height: 100%; border-radius: 6px; }
+/* the pieces: one small battery cell for each of the 34 pieces */
+.cb-pieces { margin-bottom: 10px; }
+.cb-pieces[hidden] { display: none; }
+.cb-pieces-summary { margin-bottom: 3px; }
+.cb-pieces-note { color: var(--cb-bad); font-weight: 600; margin-top: 2px; }
+.cb-pieces-note:empty { display: none; }
+.cb-cells { display: flex; align-items: flex-end; gap: 2px; margin-top: 3px; }
+.cb-cells-label { width: 44px; color: var(--cb-muted); font-size: 12px; }
+.cb-cell { position: relative; width: 11px; height: 20px; border-radius: 2px; background: var(--cb-line); overflow: hidden; }
+.cb-cell i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--cb-ok); }
+.cb-cell--medium i { background: #e6b400; }
+.cb-cell--low i { background: var(--cb-bad); }
+.cb-cell--asleep { background: repeating-linear-gradient(45deg, var(--cb-line) 0 3px, transparent 3px 6px); outline: 1px solid var(--cb-bad); outline-offset: -1px; }
+.cb-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cb-btn { font: inherit; cursor: pointer; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--cb-line); background: var(--cb-panel); color: var(--cb-ink); }
+.cb-btn--primary { background: var(--cb-accent); border-color: var(--cb-accent); color: var(--cb-accent-ink); }
+.cb-btn--danger { border-color: var(--cb-bad); color: var(--cb-bad); }
+.cb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 3px 0; }
+.cb-label { flex: 1; }
+.cb-row select, .cb-row input[type="number"] { font: inherit; color: var(--cb-ink); background: var(--cb-bg); border: 1px solid var(--cb-line); border-radius: 6px; padding: 2px 6px; max-width: 170px; }
+.cb-row input[type="number"] { width: 80px; }
+.cb-note { margin-top: 6px; color: var(--cb-muted); min-height: 1em; }
+.cb-log { margin-top: 10px; border-top: 1px solid var(--cb-line); padding-top: 8px; }
+.cb-log[hidden] { display: none; }
+.cb-log-details summary { cursor: pointer; color: var(--cb-muted); }
+.cb-log-lines { margin: 6px 0 0; max-height: 180px; overflow: auto; font: 11px/1.4 Consolas, "SFMono-Regular", monospace; white-space: pre-wrap; word-break: break-all; background: var(--cb-bg); border: 1px solid var(--cb-line); border-radius: 6px; padding: 4px 6px; }
+
+/* ---- The row of the chip and the Settings (gear) button; it wraps on a narrow screen ---- */
+.cb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cb-chip, .cb-gear, .cb-stop, .cb-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cb-chip { max-width: 100%; text-align: left; }
+.cb-text { min-width: 0; overflow-wrap: anywhere; }
+.cb-gear-wrap { position: relative; display: inline-flex; font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+.cb-gear { display: inline-flex; align-items: center; gap: 6px; font: inherit; cursor: pointer; padding: 4px 12px; border-radius: 16px; border: 1px solid var(--cb-line); background: var(--cb-panel); color: var(--cb-ink); }
+.cb-gear:hover { border-color: var(--cb-accent); }
+.cb-gear:focus-visible { outline: 2px solid var(--cb-accent); outline-offset: 2px; }
+.cb-gear svg { flex: none; }
+.cb-panel--gear { left: auto; right: 0; width: min(320px, 92vw); }
+.cb-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.cb-close { display: none; }
+.cb-backdrop { display: none; }
+.cb-why { margin: 0 0 8px; padding: 8px 10px; border-radius: 6px; background: var(--cb-bg); border: 1px solid var(--cb-line); }
+.cb-why[hidden] { display: none; }
+
+/* ---- Touch screens (iPad, iPhone, Android): large targets, and inputs of 16 px so that Safari does not zoom in ---- */
+@media (pointer: coarse) {
+  .cb-chip, .cb-gear, .cb-stop, .cb-btn { min-height: 44px; }
+  .cb-chip, .cb-gear, .cb-stop { padding-left: 14px; padding-right: 14px; }
+  .cb-btn { padding: 8px 14px; }
+  .cb-row { padding: 6px 0; }
+  .cb-row select, .cb-row input[type="number"] { min-height: 44px; font-size: 16px; max-width: 200px; }
+  .cb-row input[type="checkbox"] { width: 26px; height: 26px; }
+  .cb-log-details summary { padding: 10px 0; }
+  .cb-log-lines { font-size: 12px; }
+}
+
+/* ---- A phone (narrow window), or a phone held sideways (short window): the gear shows only the icon on a narrow screen,
+        and the panel is a sheet at the bottom of the screen ---- */
+@media (max-width: 640px) {
+  .cb-gear-text { display: none; }
+  .cb-gear { padding: 4px; min-width: 44px; min-height: 44px; justify-content: center; border-radius: 22px; }
+}
+@media (max-width: 640px), (max-height: 500px) {
+  .cb-panel, .cb-chip-wrap--right .cb-panel, .cb-panel--gear {
+    position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; z-index: 60;
+    max-height: 85vh; max-height: 85dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 32px rgba(0, 0, 0, .35); font-size: 15px;
+  }
+  .cb-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(0, 0, 0, .4); }
+  .cb-close { display: inline-flex; align-items: center; min-height: 44px; }
+  .cb-row select, .cb-row input[type="number"] { font-size: 16px; }
+  .cb-cell { width: 9px; }
+  .cb-cells-label { width: 40px; }
+}
+@media (max-width: 380px) {
+  .cb-cell { width: 8px; }
+  .cb-cells { gap: 1px; }
+}

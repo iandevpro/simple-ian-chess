@@ -23,6 +23,18 @@
   let legalTargetsFromSelected = [];
   let lastMove = null; // {from, to}
   let thinking = false;
+  // The worker still sends a bestmove after abort. Drain it before starting
+  // another search so a stale reply can never reach the robot.
+  let draining = false;
+  function cancelSearch() {
+    if (thinking && !draining) {
+      draining = true;
+      worker.postMessage({ type: 'abort' });
+    }
+    thinking = false;
+    abortBtn.disabled = true;
+    thinkingDot.hidden = true;
+  }
   let bookBuffer = null;
   let bookLoaded = false;
 
@@ -67,7 +79,7 @@
   // cache worker scripts aggressively, and a stale engine.worker.js keeps
   // running the old engine even after a hard refresh. The worker forwards this
   // query string to every file it importScripts().
-  const ENGINE_VERSION = '2';
+  const ENGINE_VERSION = '3';
   const worker = new Worker('js/engine.worker.js?v=' + ENGINE_VERSION);
 
   worker.onmessage = (e) => {
@@ -84,14 +96,17 @@
         setBookStatus(`Could not read book: ${msg.message}`, 'err');
         break;
       case 'info':
-        if (thinking) {
+        if (thinking && !draining) {
           statusSub.textContent =
             `thinking… depth ${msg.depth}, ${msg.nodes.toLocaleString()} nodes, ` +
             `${(msg.elapsedMs / 1000).toFixed(1)}s, best so far ${msg.move.from}-${msg.move.to}`;
         }
         break;
       case 'bestmove':
-        onComputerMove(msg);
+        if (draining) {
+          draining = false;
+          if (thinking) requestComputerMove();
+        } else if (thinking) onComputerMove(msg);
         break;
       default:
         break;
@@ -454,6 +469,7 @@
       renderPieces();
       return;
     }
+    clearSelection();
     lastMove = { from, to };
     afterAnyMove();
     playSlideAnimation(buildAnimationPairs(move));
@@ -461,6 +477,7 @@
     if (!game.game_over() && game.turn() !== humanColor) {
       requestComputerMove();
     }
+    return true;
   }
 
   function showPromotionDialog(color, callback) {
@@ -490,6 +507,7 @@
     statusSub.textContent = 'thinking…';
     updateStatus();
 
+    if (draining) return;
     const depth = clampDepth(parseInt(depthNumber.value, 10) || 4);
     worker.postMessage({
       type: 'go',
@@ -620,6 +638,7 @@
     renderMoveList();
     updateStatus();
     fenInput.value = game.fen();
+    physicalBoard.publish();
   }
 
   function updateStatus() {
@@ -680,14 +699,11 @@
   });
 
   newGameBtn.addEventListener('click', () => {
-    if (thinking) worker.postMessage({ type: 'abort' });
+    cancelSearch();
     game.reset();
     lastMove = null;
     clearSelection();
     humanColor = humanColorSelect.value;
-    thinking = false;
-    abortBtn.disabled = true;
-    thinkingDot.hidden = true;
     afterAnyMove();
     if (game.turn() !== humanColor) requestComputerMove();
   });
@@ -715,6 +731,9 @@
 
   humanColorSelect.addEventListener('change', () => {
     humanColor = humanColorSelect.value;
+    clearSelection();
+    renderPieces();
+    physicalBoard.publish();
   });
 
   useBookCheckbox.addEventListener('change', () => {
@@ -731,6 +750,7 @@
       alert('Invalid FEN.');
       return;
     }
+    cancelSearch();
     lastMove = null;
     clearSelection();
     afterAnyMove();
@@ -840,6 +860,13 @@
   // Init
   // ---------------------------------------------------------------------
 
+  const physicalBoard = connectIanBoard({
+    game,
+    side: () => humanColor,
+    canMove: () => !thinking && !pointerState && promoModal.hidden &&
+      game.turn() === humanColor && !game.game_over(),
+    play: finalizeHumanMove
+  });
   buildStaticBoard();
   fenInput.value = game.fen();
   afterAnyMove();

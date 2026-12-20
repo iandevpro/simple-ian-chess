@@ -10,6 +10,9 @@ more positions per second. Depth 4 replies that took 5-30 seconds now take
 milliseconds, and the engine still picks exactly the same moves as v1 (see
 [Speed](#speed-v2)).
 
+**v3 (2026-12-19): support of Chessnut Move board via boardkit.**.
+(see [Boardkit and Chessnut Move](#boardkit)).
+
 ## Running it
 
 To preview locally: `python3 -m http.server 8000` from inside this folder, then
@@ -22,6 +25,26 @@ the repo settings. No build step, no other dependencies to install.
 When releasing a new version, bump `ENGINE_VERSION` in `js/app.js` and the `?v=`
 tags in `index.html` together. Otherwise browsers can keep running a cached copy of
 the old engine for a while after the deploy.
+
+## Boardkit and Chessnut Move
+
+Open the page in Chrome or Edge on localhost or HTTPS. Use the chip above
+the board to connect a Chessnut Move over Bluetooth. Connecting sends the
+current game position to the board. Keep the board clear while it moves.
+Play on screen or by hand. The engine's replies, Undo, New game and FEN
+loads update the physical board. Set board restores the current position.
+Use STOP to halt motion. The settings gear changes the color theme.
+Choose Play as Black before New game for a computer opening move.
+Flip board changes the display. The board panel controls physical orientation.
+
+For a hardware-free check, connect Simulated Move at the starting position,
+wait for sync and run `window.boardSim.hand('e2','e4')` in the browser console.
+Run `node tests/boardkit.cjs` from this folder to test the app with the
+protocol simulator, stub controls and a deterministic worker reply.
+
+The local Boardkit files are generated. From this folder use
+`node ../boardkit/tools/sync-into.mjs .` to update or append `--check`
+to verify. Deploy vendor/boardkit along with the other static files.
 
 ## What's here
 

@@ -1,20 +1,20 @@
 :root {
-  --board-light: #ebecd0;
-  --board-dark: #6f9450;
-  --board-dark-shine: #7ba25b;
-  --board-border: #3f5a30;
-  --panel-bg: #202521;
-  --panel-bg-alt: #2a3128;
-  --ink: #eef0e8;
-  --ink-dim: #a9b2a4;
-  --accent: #7ba25b;
-  --accent-hover: #91bd6e;
-  --danger: #c0503f;
-  --danger-hover: #d66452;
-  --highlight-move: rgba(255, 233, 120, 0.55);
-  --highlight-lastmove: rgba(255, 205, 60, 0.35);
+  --board-light: var(--cb-sq-light);
+  --board-dark: var(--cb-sq-dark);
+  --board-dark-shine: var(--cb-sq-dark-hi);
+  --board-border: var(--cb-frame);
+  --panel-bg: var(--cb-panel);
+  --panel-bg-alt: var(--cb-panel-alt);
+  --ink: var(--cb-ink);
+  --ink-dim: var(--cb-muted);
+  --accent: var(--cb-accent);
+  --accent-hover: var(--cb-accent-hover);
+  --danger: var(--cb-bad);
+  --danger-hover: var(--cb-danger-hover);
+  --highlight-move: var(--cb-hl-sel);
+  --highlight-lastmove: var(--cb-hl-last);
   --highlight-check: rgba(230, 140, 30, 0.55);
-  --highlight-checkmate: rgba(220, 60, 50, 0.65);
+  --highlight-checkmate: var(--cb-hl-check);
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
@@ -24,7 +24,7 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: #141713;
+  background: var(--cb-bg);
   color: var(--ink);
   font-family: var(--font-ui);
   min-height: 100%;
@@ -98,7 +98,7 @@ header.top .subtitle {
   border-radius: 6px;
   padding: 18px;
   background:
-    linear-gradient(155deg, #4a6b3a, #35502a 60%, #2c4423);
+    linear-gradient(155deg, var(--cb-wrap-hi), var(--cb-wrap) 60%, var(--cb-wrap-lo));
   box-shadow:
     0 0 0 1px rgba(0,0,0,0.4),
     0 18px 40px -18px rgba(0,0,0,0.8),
@@ -283,7 +283,7 @@ label {
 
 select, input[type="text"], input[type="number"] {
   background: var(--panel-bg-alt);
-  border: 1px solid #3a4238;
+  border: 1px solid var(--cb-line);
   color: var(--ink);
   border-radius: 6px;
   padding: 6px 8px;
@@ -318,18 +318,18 @@ button {
   color: var(--ink);
   transition: background 0.15s ease;
 }
-button:hover:not(:disabled) { background: #384034; }
+button:where(:hover:not(:disabled)) { background: var(--cb-hover); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 button.primary {
   background: var(--accent);
-  color: #10160d;
+  color: var(--cb-accent-ink);
 }
 button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 
 button.danger {
   background: var(--danger);
-  color: #1a0a08;
+  color: var(--cb-accent-ink);
 }
 button.danger:hover:not(:disabled) { background: var(--danger-hover); }
 
@@ -349,7 +349,7 @@ button.full { width: 100%; }
   background: var(--panel-bg-alt);
   color: var(--ink);
 }
-.icon-btn:hover:not(:disabled) { background: #384034; color: var(--accent-hover); }
+.icon-btn:hover:not(:disabled) { background: var(--cb-hover); color: var(--accent-hover); }
 
 .icon-btn[data-tooltip]::after {
   content: attr(data-tooltip);
@@ -357,7 +357,7 @@ button.full { width: 100%; }
   bottom: calc(100% + 8px);
   left: 50%;
   transform: translateX(-50%) translateY(4px);
-  background: #0e120e;
+  background: var(--cb-panel);
   color: var(--ink);
   font-size: 0.72rem;
   font-weight: 600;
@@ -378,7 +378,7 @@ button.full { width: 100%; }
   left: 50%;
   transform: translateX(-50%) translateY(4px);
   border: 5px solid transparent;
-  border-top-color: #0e120e;
+  border-top-color: var(--cb-panel);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s ease, transform 0.12s ease;
@@ -400,7 +400,7 @@ button.full { width: 100%; }
 }
 
 .file-drop {
-  border: 1px dashed #3a4238;
+  border: 1px dashed var(--cb-line);
   border-radius: 7px;
   padding: 10px;
   font-size: 0.78rem;
@@ -477,7 +477,7 @@ footer.note {
   font-size: 0.95rem;
   line-height: 1.6;
   padding-top: 10px;
-  border-top: 1px solid #262b23;
+  border-top: 1px solid var(--cb-line);
 }
 
 .credits {
@@ -486,7 +486,7 @@ footer.note {
   font-size: 0.92rem;
   line-height: 1.65;
   padding-top: 6px;
-  border-top: 1px solid #262b23;
+  border-top: 1px solid var(--cb-line);
 }
 
 .credits h2 {
@@ -523,4 +523,12 @@ footer.note {
   .app {
     grid-template-columns: 1fr;
   }
+}
+
+.board-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#boardNote { color: var(--cb-bad); margin-top: 6px; }
+#boardTurn { color: var(--cb-muted); font-size: 0.9rem; }
+@media (max-width: 540px) {
+  header.top { flex-wrap: wrap; }
+  .app { padding: 14px 10px 32px; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 }
