@@ -26,9 +26,14 @@ const wait = async fn => {
   throw Error('Timeout: '+fn+' '+view.engineState+' '+elements.boardNote.textContent);
 };
 // Use the real app handlers, with a deterministic worker reply and no browser.
+const wrong = new Set();
 function element() {
-  return { dataset: {}, classList: {remove(){},add(){}}, addEventListener(k,f){this[k]=f;},
+  const el = { dataset: {}, classList: {
+    remove: name => { if (name === 'physical-wrong') wrong.delete(el.dataset.square); },
+    add: name => { if (name === 'physical-wrong') wrong.add(el.dataset.square); }
+  }, addEventListener(k,f){this[k]=f;},
     appendChild(){}, querySelectorAll(){return [];}, querySelector(){return null;} };
+  return el;
 }
 ctx.document.createElement = element;
 ctx.document.getElementById = id => elements[id] ||= element();
@@ -42,7 +47,53 @@ ctx.Worker = class {
 ctx.document.getElementById('promoModal').hidden = true;
 ctx.document.getElementById('humanColor').value = 'w';
 vm.runInContext(fs.readFileSync('js/app.js','utf8'),ctx,{filename:'js/app.js'});
+async function testGo() {
+  const BK = ctx.Boardkit;
+  const html = fs.readFileSync('index.html', 'utf8');
+  for (const path of ['vendor/boardkit/boardkit.js', 'vendor/boardkit/chip.css', 'js/boardkit-game.js'])
+    assert.ok(html.includes(path + '?v=' + BK.BOARDKIT_VERSION + '"'), 'Refresh cache key for ' + path);
+  let report, reply;
+  const writes = [];
+  BK.createWebBluetoothTransport = () => ({
+    connect: async () => ({ name: 'Chessnut GO' }),
+    onBoard(cb) { report = cb; }, onResponse(cb) { reply = cb; },
+    onClose() {}, close() {}, write(bytes) { writes.push([...bytes]); }
+  });
+  await actions.connect('go');
+  try {
+    reply(Uint8Array.of(42, 2, 79, 0));
+    const empty = new Uint8Array(36);
+    empty.set([1, 34]);
+    report(empty);
+    await wait(() => view.engineState === 'mismatch');
+    assert.equal(view.status.battery, 79);
+    assert.equal(BK.chipView(view).manual, true);
+    assert.equal(elements.boardSync.hidden, true);
+    assert.deepEqual(writes.at(-1), [10, 8, 255, 255, 0, 0, 0, 0, 255, 255]);
+    const placement = new Uint8Array(empty);
+    placement[32] = 1; // d1, low nibble, black queen
+    report(placement);
+    await wait(() => wrong.has('d1'));
+    assert.deepEqual([...wrong], ['d1']);
+    placement[32] = 11; // white queen
+    report(placement);
+    await wait(() => !wrong.size);
+    const mate = '7k/6Q1/5K2/8/8/8/8/8 b - - 0 1';
+    elements.fenInput.value = mate;
+    elements.loadFenBtn.click();
+    const finalBoard = new Uint8Array(empty);
+    finalBoard.set(BK.encodeBoardBytes(BK.parse(mate)), 2);
+    report(finalBoard);
+    await wait(() => view.engineState === 'inSync' && writes.at(-1)[9] === 32);
+    await wait(() => writes.at(-1)[3] === 112);
+    console.log('Checkmate launched a rocket on c1 and burst around c6');
+    elements.newGameBtn.click();
+    console.log('Wrong queen on d1 highlighted and cleared after correction');
+    console.log('Go manual mode, battery, hidden Set board toolbar action and 32 setup LEDs passed');
+  } finally { await actions.disconnect(); }
+}
 async function test() {
+  await testGo();
   const initial = elements.fenInput.value;
   await actions.connect('sim');
   const synced = () => ctx.Boardkit.format(ctx.boardSim.getPlacement()) ===

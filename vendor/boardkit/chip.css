@@ -103,3 +103,4 @@
   .cb-cell { width: 8px; }
   .cb-cells { gap: 1px; }
 }
+.cb-panel .cb-btn:disabled, .cb-panel .cb-disabled { opacity: 0.5; cursor: not-allowed; }

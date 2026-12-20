@@ -1,5 +1,5 @@
 // chess.js owns the game. Boardkit owns the physical position and robot.
-function connectIanBoard({ game, side, canMove, play }) {
+function connectIanBoard({ game, side, canMove, play, markWrong }) {
   const BK = Boardkit;
   const mount = document.getElementById('boardControls');
   const note = document.getElementById('boardNote');
@@ -20,7 +20,7 @@ function connectIanBoard({ game, side, canMove, play }) {
   function publish() {
     if (!status?.connected || connecting) return;
     engine.setSide(side());
-    engine.setExpected(game.fen(), { mode: game.turn() === side() && !game.game_over() ? 'play' : 'follow' });
+    engine.setExpected(game.fen(), { checkmate: game.in_checkmate(), mode: game.turn() === side() && !game.game_over() ? 'play' : 'follow' });
     update();
   }
 
@@ -60,7 +60,7 @@ function connectIanBoard({ game, side, canMove, play }) {
         ? BK.createMoveSim({ clock: BK.realClock, placement: BK.START, moveMs: 1000 })
         : BK.createWebBluetoothTransport();
       window.boardSim = kind === 'sim' ? transport : null;
-      driver = BK.createMoveDriver({ transport, ...BK.driverOptions(settings.get()) });
+      driver = (kind === 'go' ? BK.createGoDriver : BK.createMoveDriver)({ transport, ...BK.driverOptions(settings.get()) });
       const current = engine = BK.createSyncEngine({ driver, rules, app: { judge },
         clock: BK.realClock, settings: options(settings.get()) });
       BK.attachBoardLog({ log, engine, driver });
@@ -70,6 +70,7 @@ function connectIanBoard({ game, side, canMove, play }) {
         if (!s.connected) { warn(''); window.boardSim = null; }
         update();
       });
+      engine.on('wrongSquares', squares => { if (current === engine) markWrong(squares); });
       engine.on('state', update);
       engine.on('robotStart', e => { etaUntil = Date.now() + e.etaMs; update(); });
       engine.on('robotEnd', e => settings.save({ board: { secPerSquare: e.secPerSquare } }));
@@ -101,7 +102,7 @@ function connectIanBoard({ game, side, canMove, play }) {
     mount, settings, log, actions, unavailable: !BK.webBluetoothAvailable(),
     hideFields: ['board.reply', 'board.replyDelayMs', 'board.wrongMove', 'board.wrongMoveDelayMs'],
     connectKinds: [
-      { id: 'real', label: 'Chessnut Move (Bluetooth)', needsBluetooth: true },
+      { id: 'real', label: 'Chessnut Move (Bluetooth)', needsBluetooth: true }, { id: 'go', label: 'Chessnut Go (Bluetooth)', needsBluetooth: true },
       { id: 'sim', label: 'Simulated Move' }
     ]
   });

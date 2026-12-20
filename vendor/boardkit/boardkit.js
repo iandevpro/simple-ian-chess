@@ -414,18 +414,21 @@ function chipView({
     pieces: piecesView(status.pieces, lang),
     piecesLow: (status.pieces?.lowCount ?? 0) > 0,
     canDisconnect: true,
+    manual: status.robotic === false,
   };
   const title = (word) => `${name}${battery ? ` · ${t('battery')} ${battery.percent}%` : ''} · ${word}`;
   const make = (tone, key, extra = {}) => ({ ...base, tone, text: t(key), title: title(t(key)), ...extra });
   if (status.asleep === true) return make('bad', 'asleep');
   if (status.busy || engineState === 'robotBusy') return make('busy', 'moving', { canStop: true });
-  if (engineState === 'mismatch' || engineState === 'partial') return make('warn', 'differs', { canSync: true });
-  if (engineState === 'awaitingTakeBack') return make('warn', 'takeBack', { canSync: true });
-  if (engineState === 'stopped') return make('warn', 'stopped', { canSync: true });
-  if (engineState === 'error') return make('bad', 'error', { canSync: true });
+  if (engineState === 'mismatch' || engineState === 'partial')
+    return make('warn', 'differs', { canSync: !base.manual });
+  if (engineState === 'awaitingTakeBack') return make('warn', 'takeBack', { canSync: !base.manual });
+  if (engineState === 'stopped') return make('warn', 'stopped', { canSync: !base.manual });
+  if (engineState === 'error') return make('bad', 'error', { canSync: !base.manual });
   if (engineState === 'userMoving') return make('ok', 'hand');
-  if (['inSync', 'awaitingReply', 'judging'].includes(engineState)) return make('ok', 'inSync', { canSync: true });
-  return make('ok', 'ready', { canSync: true });
+  if (['inSync', 'awaitingReply', 'judging'].includes(engineState))
+    return make('ok', 'inSync', { canSync: !base.manual });
+  return make('ok', 'ready', { canSync: !base.manual });
 }
 
 /** Which action-bar buttons show for a chip view: { 'board.sync': { visible }, 'board.stop': { visible } }. */
@@ -634,6 +637,10 @@ function drawFields({ container, fields, settings, lang = 'en', onSaved = () => 
       ctl.value = valueAtPath(s, f.path);
       ctl.addEventListener('change', () => save(f, Number(ctl.value)));
     }
+    if (f.disabled) {
+      ctl.disabled = true;
+      row.className += ' cb-disabled';
+    }
     row.appendChild(ctl);
     container.appendChild(row);
   }
@@ -723,6 +730,7 @@ function createBoardChip({
   const piecesNote = el('div', 'cb-pieces-note');
   piecesBox.append(piecesSummary, cellRows.white, cellRows.black, piecesNote);
   const buttons = el('div', 'cb-buttons');
+  const legend = el('div', 'cb-note');
   const form = el('div', 'cb-form');
   const note = el('div', 'cb-note');
   // the event log: the last lines, a Copy log button (the text goes to the clipboard, to send it to whoever helps)
@@ -765,7 +773,7 @@ function createBoardChip({
   };
   details.addEventListener('toggle', drawLog);
   const unsubLog = log ? log.subscribe(() => open && drawLog()) : () => {};
-  panel.append(head, statusLine, whyNote, batteryBox, piecesBox, buttons, form, note, logBox);
+  panel.append(head, statusLine, whyNote, batteryBox, piecesBox, buttons, legend, form, note, logBox);
 
   const kindButtons = connectKinds.map((k) => button('', 'cb-btn cb-btn--primary', () => actions.connect?.(k.id)));
   const bDisconnect = button('', 'cb-btn', () => actions.disconnect?.());
@@ -790,10 +798,22 @@ function createBoardChip({
   applyTexts();
 
   const fields = BOARD_FIELDS.filter((x) => !hideFields.includes(x.path));
+  const robotOnly = new Set([
+    'board.follow',
+    'board.stopAfterMove',
+    'board.interruptSetup',
+    'board.wrongMove',
+    'board.wrongMoveDelayMs',
+  ]);
+  let manual = false;
   function drawForm() {
+    legend.hidden = !manual;
+    legend.textContent = isUk()
+      ? 'Розставте фігури вручну. Під час розстановки постійне світло означає, що фігури бракує, швидке блимання — неправильну фігуру, повільне — зайву. Правильні поля не світяться.'
+      : 'Set up by hand. During setup, steady lights mark missing pieces. Fast blinking means a wrong piece. Slow blinking means an extra piece. Correct squares go dark.';
     drawFields({
       container: form,
-      fields,
+      fields: fields.map((f) => (manual && robotOnly.has(f.path) ? { ...f, disabled: true } : f)),
       settings,
       lang,
       onSaved: (f) => {
@@ -861,7 +881,12 @@ function createBoardChip({
     });
     bDisconnect.hidden = !v.canDisconnect;
     bStop.hidden = !v.canStop;
-    bSync.hidden = !v.canSync;
+    if (manual !== !!v.manual) {
+      manual = !!v.manual;
+      if (open) drawForm();
+    }
+    bSync.hidden = !manual && !v.canSync;
+    bSync.disabled = manual;
     return v;
   }
 
@@ -948,7 +973,7 @@ function flashElement(el, { colour = '#3b82f6', times = 2, ms = 350 } = {}) {
 /* A short log of what the board layer does, so a problem on the real board can be explained afterwards.
  * The Connect chip shows it in its panel with a "Copy log" button (the same in every app). Only positions, moves and states go in:
  * no personal data. The log lives in memory (the last `max` lines). */
-const BOARDKIT_VERSION = '1db39798'; // the sync tool puts a build id here (a hash of the kit code)
+const BOARDKIT_VERSION = '2c7ae96c'; // the sync tool puts a build id here (a hash of the kit code)
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 function formatLogTime(t) {
@@ -1074,6 +1099,7 @@ function attachBoardLog({ log, engine, driver }) {
     put('leds', keys.length ? keys.map((k) => `${k}:${m[k]}`).join(' ') : 'off');
     return setLeds(m);
   };
+  if (!driver.setPosition) return;
   const setPosition = driver.setPosition.bind(driver);
   driver.setPosition = (placement, o) => {
     put('robot', `set position ${placement}`);
@@ -1364,6 +1390,20 @@ const join = (...parts) => {
   return out;
 };
 
+/** Go LEDs use one byte per rank, starting at h8 in bit zero. */
+const goCmd = {
+  battery: () => Uint8Array.of(0x29, 1, 0),
+  leds(squares) {
+    const bytes = new Uint8Array(10);
+    bytes.set([0x0a, 8]);
+    for (const sq of Object.keys(squares)) {
+      const i = indexOfSquare(sq);
+      if (squares[sq]) bytes[2 + (i >> 3)] |= 1 << (i & 7);
+    }
+    return bytes;
+  },
+};
+
 /** The commands. setPosition: the whole target, flag 1 = normal mode (default). stop: 33 zeros. */
 const moveCmd = {
   startReports: () => Uint8Array.of(0x21, 0x01, 0x00),
@@ -1450,7 +1490,17 @@ const flipMap = (m) => Object.fromEntries(Object.entries(m).map(([sq, p]) => [fl
  *  What the real board taught us: reports come every 100 ms, pause while the pieces move and come back once, so a move has
  *  ended at the first report after a silence; the board never says no (a partial set-up ends with a different position);
  *  STOP is sent only while a move runs; sleeping pieces (battery 255 in the piece status) cannot be moved. */
-function createMoveDriver({ transport, clock = realClock, ...options }) {
+function createMoveDriver(options) {
+  return chessnutDriver(options, false);
+}
+
+/** Chessnut Go has passive pieces and one LED per square. */
+function createGoDriver(options) {
+  return chessnutDriver(options, true);
+}
+
+function chessnutDriver({ transport, clock = realClock, ...options }, go) {
+  const commands = go ? goCmd : moveCmd;
   const o = { ...MOVE_DRIVER_DEFAULTS, ...options };
   const placementCbs = [],
     statusCbs = [],
@@ -1459,6 +1509,7 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
     waiters = [],
     boardAsm = createFrameAssembler(34),
     cmdAsm = createFrameAssembler(0);
+  let ledRevision = 0;
   let connected = false,
     busy = false,
     lastAt = null,
@@ -1485,6 +1536,7 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
   const isAsleep = () => asleep === true && (lastPlacement === null || lastPlacement === EMPTY_BOARD);
   const status = (extra) => ({
     connected,
+    robotic: !go,
     name: deviceName,
     ready: connected,
     busy,
@@ -1503,7 +1555,7 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
     const done = writeChain.then(async () => {
       await transport.write(bytes);
       for (const cb of writeCbs) cb(bytes);
-      touch();
+      if (!go) touch(); // Automatic LED flashes and battery polls are not user activity.
     });
     writeChain = done.catch(() => {});
     return done;
@@ -1529,8 +1581,8 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
   async function refreshStatus() {
     if (!connected || busy) return;
     try {
-      await send(moveCmd.battery());
-      await send(moveCmd.pieceStatus());
+      await send(commands.battery());
+      if (!go) await send(moveCmd.pieceStatus());
     } catch {
       /* a failed status query is not an error for the game */
     }
@@ -1563,6 +1615,7 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
   }
 
   function onReport(frame) {
+    if (go && frame[0] === 0x2a) return onResponse(frame);
     if (frame.length < 34) return;
     const t = clock.now(),
       silence = lastAt == null ? 0 : t - lastAt;
@@ -1594,6 +1647,12 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
   }
 
   function onResponse(frame) {
+    if (go && frame[0] === 0x2a && frame.length === 4) {
+      battery = frame[2] & 0x7f;
+      charging = !!(frame[2] & 0x80);
+      emitStatus();
+      return;
+    }
     const r = parseMoveResponse(frame);
     if (r.type === 'battery') {
       battery = r.percent;
@@ -1638,10 +1697,10 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
   const api = {
     capabilities: {
       sense: 'identity',
-      leds: 'rgb',
-      robotic: true,
-      redirect: true, // a new target may be sent while a move runs
-      pieceSet: MOVE_SET,
+      leds: go ? 'mono' : 'rgb',
+      robotic: !go,
+      redirect: !go, // a new target may be sent while a move runs
+      pieceSet: go ? null : MOVE_SET,
       battery: true,
       buttons: false,
       sound: false,
@@ -1664,6 +1723,7 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
       const info = await transport.connect();
       connected = true;
       deviceName = info?.name ?? null;
+      if (go) ledKey = null;
       boardAsm.reset();
       cmdAsm.reset();
       lastAt = null;
@@ -1693,10 +1753,14 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
       const corners = { a1: role, h1: role, a8: role, h8: role };
       const sleep = (ms) => new Promise((r) => clock.setTimeout(r, ms));
       for (let i = 0; i < 3; i++) {
+        // A new setup or switching the lights off supersedes a ready flash.
+        const start = ledRevision;
         await api.setLeds(corners);
         await sleep(350);
+        if (ledRevision !== start + 1) return;
         await api.setLeds({});
         await sleep(250);
+        if (ledRevision !== start + 2) return;
       }
     },
 
@@ -1715,17 +1779,18 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
 
     /** Sets the LEDs. map: { e4: 'bad' | 'ok' | 'guide' | 'mark1'..'mark3' | 'last' }. Only changes are sent. */
     async setLeds(map) {
+      ledRevision++;
       if (!connected) return;
       const nibbles = {};
       for (const [sq, role] of Object.entries(map)) {
         const n = LED_ROLE_NIBBLE[role] ?? 0;
-        if (n) nibbles[flipped() ? flipSquare(sq) : sq] = n;
+        if (n) nibbles[flipped() ? flipSquare(sq) : sq] = go ? 1 : n;
       }
       const key = JSON.stringify(Object.entries(nibbles).sort());
       if (Object.keys(nibbles).length) lastLitAt = clock.now();
       if (key === ledKey) return;
       ledKey = key;
-      await send(moveCmd.leds(nibbles));
+      await send(commands.leds(nibbles));
     },
 
     /** Moves the pieces to a placement. Resolves when the board has ended the move: { ended, placement, matched, diff }.
@@ -1802,6 +1867,10 @@ function createMoveDriver({ transport, clock = realClock, ...options }) {
     refreshStatus,
     getStatus: () => status(),
   };
+  if (go) {
+    const { setPosition, pieceStatus, ...manual } = api;
+    return manual;
+  }
   return api;
 }
 
@@ -2593,7 +2662,7 @@ const RULES = {
   'screen.coords': { def: true, type: 'boolean' },
   'screen.animMs': { def: 300, type: 'number', min: 0, max: 2000 },
   'screen.legalDots': { def: true, type: 'boolean' },
-  'board.driver': { def: 'none', oneOf: ['none', 'virtual', 'chessnut-move', 'chessnut-classic'] },
+  'board.driver': { def: 'none', oneOf: ['none', 'virtual', 'chessnut-move', 'chessnut-classic', 'chessnut-go'] },
   'board.transport': { def: 'webbluetooth', oneOf: ['bridge', 'webbluetooth'] },
   'board.bridgePort': { def: 8777, type: 'number', min: 1024, max: 65535 },
   'board.reversed': { def: false, type: 'boolean' },
@@ -2900,14 +2969,38 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   const robotic = () => !!driver.capabilities.robotic;
 
   // lights that stay on under everything else (for example the border of a 5x5 window): setFrame()
+  const mono = driver.capabilities.leds === 'mono';
   let frame = {};
+  // Mono boards cannot show red and blue. Blink only the squares to clear.
+  function monoGuide(d) {
+    emit('wrongSquares', d.wrong);
+    cancel('blink');
+    cancel('ledoff');
+    if (!S.ledsOn) return;
+    const steady = { ...frame };
+    for (const sq of d.missing) steady[sq] = 'guide';
+    for (const sq of [...d.extra, ...d.wrong]) delete steady[sq];
+    // A common clock keeps mixed patterns aligned. Skip redundant ticks for extras alone.
+    function flash(tick) {
+      const lights = { ...steady };
+      if (tick % 2 === 0) for (const sq of d.wrong) lights[sq] = 'bad';
+      if (tick < 3) for (const sq of d.extra) lights[sq] = 'bad';
+      driver.setLeds(lights);
+      if (!d.wrong.length && !d.extra.length) return;
+      const step = d.wrong.length ? 1 : 3;
+      after('blink', 250 * step, () => flash((tick + step) % 6));
+    }
+    flash(0);
+  }
   function leds(map, offMs = S.ledOffMs) {
+    cancel('blink');
     if (!S.ledsOn) return;
     driver.setLeds({ ...frame, ...map });
     cancel('ledoff');
     if (offMs && Object.keys(map).length) after('ledoff', offMs, () => driver.setLeds({ ...frame }));
   }
   function guide(d) {
+    if (mono) return monoGuide(d);
     // red = take away / wrong piece, blue = put a piece here
     // a position that is far away (more than guideMaxSquares squares): single lights tell nothing, so show none
     if (d.all.length > S.guideMaxSquares) return clearLeds();
@@ -2917,8 +3010,40 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
     leds(m);
   }
   function clearLeds() {
+    cancel('blink');
     cancel('ledoff');
     if (S.ledsOn) driver.setLeds({ ...frame });
+  }
+
+  // Two one-second launches from happy_new_year_app. Move cycles the colors of the rays.
+  let matePending = false;
+  let mateFen = null;
+  const bursts = [
+    [2, 2],
+    [5, 3],
+  ];
+  const colors = ['bad', 'ok', 'guide']; // red, green, blue
+  function stopFireworks() {
+    if (T.firework == null) return;
+    cancel('firework');
+    driver.setLeds(S.ledsOn ? { ...frame } : {});
+  }
+  function firework(t) {
+    if (t === bursts.length * 7) return clearLeds();
+    const [cx, cy] = bursts[Math.floor(t / 7)];
+    const age = t % 7;
+    const lights = {};
+    function spark(x, y) {
+      const axis = x === cx ? 0 : y === cy ? 1 : 2;
+      if (x >= 0 && x < 8 && y >= 0 && y < 8) lights['abcdefgh'[x] + (8 - y)] = mono ? 'ok' : colors[(t + axis) % 3];
+    }
+    if (age < 4) spark(cx, 7 - Math.round(((7 - cy) * age) / 3));
+    else {
+      const r = age - 3;
+      for (const dx of [-r, 0, r]) for (const dy of [-r, 0, r]) if (dx || dy) spark(cx + dx, cy + dy);
+    }
+    driver.setLeds(lights);
+    after('firework', age === 6 ? 160 : 140, () => firework(t + 1));
   }
 
   let cueTok = 0;
@@ -2952,6 +3077,7 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   function signal(kind = 'ready', { side } = {}) {
     cueAfterTurn = false;
     if (!S.readyCue) return false;
+    if (matePending || T.firework != null) return true;
     if (S.ledsOn) {
       // 'ready' with a side ('w' | 'b'): after the blink, four blue lights show who moves first (see SIDE_ROW), for ledOffMs
       Promise.resolve(driver.signal?.(kind)).then(() => {
@@ -2967,8 +3093,9 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   let sentSeq = 0;
   let grace = false;
   function onSame() {
+    if (mono) emit('wrongSquares', []);
     tries = 0;
-    clearLeds();
+    if (T.firework == null) clearLeds();
     const was = flow;
     flow = null;
     if (mode === 'play') accept = true;
@@ -2978,6 +3105,11 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
     emit('sync');
     // the user changed how the pieces lie and they are now in place: show whose move it is. Not when the app has just
     // given the ready cue itself (a handler of the events above).
+    if (matePending && state === 'inSync') {
+      matePending = false;
+      cueAfterTurn = false;
+      if (S.ledsOn) firework(0);
+    }
     if (cueAfterTurn) signal('ready', { side: expected.fen.split(' ')[1] });
   }
 
@@ -3125,7 +3257,9 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   function orient(byUser) {
     const r = driver.setOrientation?.({ reversed: S.reversed, turned: turned() });
     if (!r) return;
+    stopFireworks();
     // the same pieces now stand for other squares: forget what was read, send the target again, take no move meanwhile
+    cancel('blink');
     expSeq++;
     cueTok++;
     tries = 0;
@@ -3199,6 +3333,7 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
 
   driver.onPlacement((p) => {
     if (busy) return;
+    stopFireworks();
     const before = observed;
     observed = parse(p);
     watchFlicker(before, observed);
@@ -3210,6 +3345,11 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   });
   driver.onStatus((s) => {
     if (s.connected === false) {
+      if (mono) emit('wrongSquares', []);
+      cancel('blink');
+      cancel('firework');
+      matePending = false;
+      mateFen = null;
       setState('disconnected');
       observed = null;
     } else if (state === 'disconnected') {
@@ -3226,8 +3366,18 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   return {
     on,
     connect: () => driver.connect(),
-    /** The app's position. fen: full FEN. opts: { mode: 'follow'|'play', acceptInput?, lastMove? } */
+    /** The app's position. fen: full FEN. opts: { mode: 'follow'|'play', acceptInput?, lastMove?, checkmate? } */
     setExpected(fen, o = {}) {
+      if (mono || driver.capabilities.leds === 'rgb') {
+        const nextMate = o.checkmate ? fen : null;
+        if (mateFen !== nextMate) {
+          stopFireworks();
+          mateFen = nextMate;
+          matePending = !!mateFen;
+        }
+      }
+      if (mono) emit('wrongSquares', []);
+      cancel('blink');
       expSeq++;
       cueTok++;
       tries = 0;
@@ -3239,18 +3389,20 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
       flow = null;
       expected = { fen, map: parse(fen), lastMove: o.lastMove || null };
       mode = o.mode || mode;
-      accept = o.acceptInput ?? mode === 'play';
+      accept = !mono && (o.acceptInput ?? mode === 'play'); // Manual setup must match before judging moves.
       after('coalesce', S.coalesceMs, () => push(false));
     },
-    sync: () => push(true),
+    sync: () => robotic() && push(true),
     requestReply: () => {
       if (pendingReply) doReply(pendingReply);
     },
     async stop() {
+      stopFireworks();
       cancel('coalesce');
       cancel('reply');
       cancel('takeback');
       queued = false;
+      cancel('blink');
       await driver.stop();
       if (S.ledsOn) driver.setLeds({}); // after STOP the lights are cleared too
     },
@@ -3271,7 +3423,14 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
     },
     /** Changes settings while the engine runs (reply mode, delays, follow policy ...). */
     setSettings(patch) {
+      const wasOn = S.ledsOn;
       Object.assign(S, patch);
+      if (!S.ledsOn) stopFireworks();
+      if (mono && wasOn !== S.ledsOn) {
+        cancel('blink');
+        if (!S.ledsOn) driver.setLeds({});
+        else if (observed && expected) guide(diff(observed, expected.map));
+      }
       orient(true);
     },
     /** The side that moves first in the exercise ('w' | 'b', null: no exercise). Call it before the exercise's first
@@ -3296,11 +3455,13 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
     /** Lights that stay on until setFrame(null): they come back after every other light has gone off (not while the robot moves). */
     setFrame(map) {
       frame = { ...(map || {}) };
-      if (S.ledsOn) driver.setLeds({ ...frame });
+      if (mono && observed && expected && state === 'mismatch') guide(diff(observed, expected.map));
+      else if (S.ledsOn) driver.setLeds({ ...frame });
     },
     getState: () => state,
     getObserved: () => (observed ? format(observed) : null),
     destroy() {
+      stopFireworks();
       for (const n of Object.keys(T)) cancel(n);
     },
   };
@@ -3538,5 +3699,5 @@ function createVirtualDriver({
   return api;
 }
 
-return { ACTIONS, keyId, actionShort, actionLabel, createKeymap, bindKeys, createActionBar, chipText, batteryBar, piecesView, chipView, barState, PANEL_FIELDS, SKIN_FIELDS, BOARD_FIELDS, fieldLabel, optionLabel, patchFor, drawFields, createBoardChip, flashElement, BOARDKIT_VERSION, formatLogTime, createEventLog, attachBoardLog, createGearButton, START, parse, format, diff, same, counts, MOVE_SET, fitsPieceSet, inferMove, MOVE_UUID, PIECE_STATUS_NAMES, MOVE_LED, squareAt, indexOfSquare, decodeBoardBytes, encodeBoardBytes, encodeLedBytes, moveCmd, encodeReport, decodeReport, setPositionBytes, parseMoveResponse, createFrameAssembler, realClock, createMoveDriver, createMoveSim, THEME_DEFAULT, THEME_PRESETS, presetNames, resolveTokens, applyTheme, roleColour, SETTINGS_VERSION, defaultSettings, migrateSettings, validateSettings, mergeSettings, exportSettings, importSettings, memoryStore, localStore, createSettingsStore, engineSettings, driverOptions, createSyncEngine, webBluetoothAvailable, createWebBluetoothTransport, createVirtualDriver };
+return { ACTIONS, keyId, actionShort, actionLabel, createKeymap, bindKeys, createActionBar, chipText, batteryBar, piecesView, chipView, barState, PANEL_FIELDS, SKIN_FIELDS, BOARD_FIELDS, fieldLabel, optionLabel, patchFor, drawFields, createBoardChip, flashElement, BOARDKIT_VERSION, formatLogTime, createEventLog, attachBoardLog, createGearButton, START, parse, format, diff, same, counts, MOVE_SET, fitsPieceSet, inferMove, MOVE_UUID, PIECE_STATUS_NAMES, MOVE_LED, squareAt, indexOfSquare, decodeBoardBytes, encodeBoardBytes, encodeLedBytes, goCmd, moveCmd, encodeReport, decodeReport, setPositionBytes, parseMoveResponse, createFrameAssembler, realClock, createMoveDriver, createGoDriver, createMoveSim, THEME_DEFAULT, THEME_PRESETS, presetNames, resolveTokens, applyTheme, roleColour, SETTINGS_VERSION, defaultSettings, migrateSettings, validateSettings, mergeSettings, exportSettings, importSettings, memoryStore, localStore, createSettingsStore, engineSettings, driverOptions, createSyncEngine, webBluetoothAvailable, createWebBluetoothTransport, createVirtualDriver };
 })();

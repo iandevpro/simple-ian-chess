@@ -159,6 +159,16 @@
     return squares;
   }
 
+  const wrongSquares = new Set();
+  function markWrong(squares) {
+    for (const sq of wrongSquares) squareEls[sq]?.classList.remove('physical-wrong');
+    wrongSquares.clear();
+    for (const sq of squares) {
+      wrongSquares.add(sq);
+      squareEls[sq]?.classList.add('physical-wrong');
+    }
+  }
+
   function buildStaticBoard() {
     boardEl.innerHTML = '';
     for (const key in squareEls) delete squareEls[key];
@@ -174,6 +184,7 @@
       const el = document.createElement('div');
       el.className = 'square ' + (isLight ? 'light' : 'dark');
       el.dataset.square = sq;
+      if (wrongSquares.has(sq)) el.classList.add('physical-wrong');
 
       // Coordinate labels along the outer edge only.
       const row = Math.floor(i / 8);
@@ -865,6 +876,7 @@
     side: () => humanColor,
     canMove: () => !thinking && !pointerState && promoModal.hidden &&
       game.turn() === humanColor && !game.game_over(),
+    markWrong,
     play: finalizeHumanMove
   });
   buildStaticBoard();

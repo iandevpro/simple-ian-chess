@@ -1,10 +1,10 @@
 {
-  "kit": "1850c7d",
+  "kit": "1404434",
   "dirty": false,
   "files": {
-    "boardkit.js": "b0ee14d1b05fda40d6347fddb998e8f29f939aee6653b2d7a1b300bd9d0f60d5",
+    "boardkit.js": "8c512e062b764ae266dbb158ec7904043970a6d060cd4cfb759318c5b94bd399",
     "theme.css": "0b386856e5ef7edb997e33c4d7311ca72f624475a84596c48aef3c527a015e42",
-    "chip.css": "a203934745cba125dec0245b5f1729cf370129a641a5c98f75b81d055c2010b1",
+    "chip.css": "68561ed3ab7fd8b8e363337179ddd720cf8f600fcfac5165ea56e746fd21dc1d",
     "README.md": "767f4bcae9a613e7d2ee419107bef04c3aeff2289c09f8429ac41eef327dea0d"
   }
 }
