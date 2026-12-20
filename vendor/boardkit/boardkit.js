@@ -813,7 +813,11 @@ function createBoardChip({
       : 'Set up by hand. During setup, steady lights mark missing pieces. Fast blinking means a wrong piece. Slow blinking means an extra piece. Correct squares go dark.';
     drawFields({
       container: form,
-      fields: fields.map((f) => (manual && robotOnly.has(f.path) ? { ...f, disabled: true } : f)),
+      fields: manual
+        ? fields
+            .filter((f) => f.path !== 'board.turnForBlack')
+            .map((f) => (robotOnly.has(f.path) ? { ...f, disabled: true } : f))
+        : fields,
       settings,
       lang,
       onSaved: (f) => {
@@ -973,7 +977,7 @@ function flashElement(el, { colour = '#3b82f6', times = 2, ms = 350 } = {}) {
 /* A short log of what the board layer does, so a problem on the real board can be explained afterwards.
  * The Connect chip shows it in its panel with a "Copy log" button (the same in every app). Only positions, moves and states go in:
  * no personal data. The log lives in memory (the last `max` lines). */
-const BOARDKIT_VERSION = '2c7ae96c'; // the sync tool puts a build id here (a hash of the kit code)
+const BOARDKIT_VERSION = 'aae6553b'; // the sync tool puts a build id here (a hash of the kit code)
 
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 function formatLogTime(t) {
@@ -3253,7 +3257,7 @@ function createSyncEngine({ driver, rules, clock, app = {}, settings = {} }) {
   // The side that moves first in the exercise on the board (setSide). With turnForBlack, Black gets the user's side.
   let side = null;
   let cueAfterTurn = false;
-  const turned = () => !!(S.turnForBlack && side === 'b');
+  const turned = () => robotic() && S.turnForBlack && side === 'b';
   function orient(byUser) {
     const r = driver.setOrientation?.({ reversed: S.reversed, turned: turned() });
     if (!r) return;
